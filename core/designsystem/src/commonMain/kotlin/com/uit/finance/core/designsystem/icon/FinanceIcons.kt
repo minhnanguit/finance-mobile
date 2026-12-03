@@ -48,6 +48,7 @@ import com.composables.icons.lucide.ListFilter
 import com.composables.icons.lucide.Lock
 import com.composables.icons.lucide.LogOut
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Phone
@@ -101,6 +102,7 @@ object FinanceIcons {
     val Add: ImageVector get() = Lucide.Plus
     val Settings: ImageVector get() = Lucide.SlidersHorizontal
     val Bell: ImageVector get() = Lucide.Bell
+    val Mic: ImageVector get() = Lucide.Mic
     val More: ImageVector get() = Lucide.Ellipsis
     val MoreVertical: ImageVector get() = Lucide.EllipsisVertical
     val Search: ImageVector get() = Lucide.Search

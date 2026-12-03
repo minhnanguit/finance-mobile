@@ -42,10 +42,16 @@ class LedgerDataRulesTest {
         val logCall = Regex("""\b(logger|log|Logger|kermit)\.(v|d|i|w|e|a)\s*(\([^)]*\))?\s*\{[^}]*""")
         // rawText / description / accountHint / balanceAfter: nội dung, số tài khoản, số dư của tin ngân hàng (AUTO-CAPTURE-PLAN S1).
         val sensitive = Regex(
-            """\b(note|payee|amount\w*|openingBalance\w*|query|keyword|searchText|search_text|filter|rawText|raw_text|description|accountHint|account_hint|balanceAfter\w*)\b""",
+            """\b(note|payee|amount\w*|openingBalance\w*|query|keyword|searchText|search_text|filter|rawText|raw_text|description|accountHint|account_hint|balanceAfter\w*|transcript|spoken|sentence)\b""",
         )
+        // Trong core/voice và core/speech, `text` là câu người dùng nói (VOICE-INPUT-PLAN-v3 M8).
+        val spokenText = Regex("""\b(text|drafts?)\b(?!\.size)""")
+        fun isVoice(packageName: String) = packageName.startsWith("$ROOT.core.voice") || packageName.startsWith("$ROOT.core.speech")
         productionScope.files.filter { !it.packageName.startsWith(ARCHITECTURE_PACKAGE) }.assertFalse { file ->
-            logCall.findAll(file.text).any { sensitive.containsMatchIn(it.value) } ||
+            logCall.findAll(file.text).any {
+                val code = it.value.replace(Regex("""\w+=(?=\$)"""), "") // nhãn trong chuỗi log ("drafts=$…") không phải dữ liệu
+                sensitive.containsMatchIn(it.value) || (isVoice(file.packageName) && spokenText.containsMatchIn(code))
+            } ||
                 file.text.lines().any { it.contains("println(") && sensitive.containsMatchIn(it) }
         }
     }

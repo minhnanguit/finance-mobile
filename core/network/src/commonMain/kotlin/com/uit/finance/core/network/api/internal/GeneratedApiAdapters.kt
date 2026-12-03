@@ -1,8 +1,16 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package com.uit.finance.core.network.api.internal
 
+import com.uit.finance.core.network.api.AssistantApi
 import com.uit.finance.core.network.api.SyncApi
 import com.uit.finance.core.network.api.UserApi
 import com.uit.finance.core.network.api.model.AccountPayload
+import com.uit.finance.core.network.api.model.ParseTransactionRequestDto
+import com.uit.finance.core.network.api.model.AssistantQuotaDto
+import com.uit.finance.core.network.api.model.ParseTransactionResultDto
+import com.uit.finance.core.network.api.model.ParsedTransactionDto
+import com.uit.finance.core.network.api.model.ParsedTransactionTypeDto
 import com.uit.finance.core.network.api.model.BudgetPayload
 import com.uit.finance.core.network.api.model.BudgetPayloadCodec
 import com.uit.finance.core.network.api.model.RecurrenceRevisionPayload
@@ -18,9 +26,15 @@ import com.uit.finance.core.network.api.model.SyncPageDto
 import com.uit.finance.core.network.api.model.SyncPayloadCodec
 import com.uit.finance.core.network.api.model.TransactionPayload
 import com.uit.finance.core.network.api.model.UserProfileDto
+import com.uit.finance.core.network.generated.api.AssistantApi as GeneratedAssistantApi
 import com.uit.finance.core.network.generated.api.MeApi as GeneratedMeApi
 import com.uit.finance.core.network.generated.api.SyncApi as GeneratedSyncApi
 import com.uit.finance.core.network.generated.model.AccountData
+import com.uit.finance.core.network.generated.model.AssistantAccount
+import com.uit.finance.core.network.generated.model.AssistantCategory
+import com.uit.finance.core.network.generated.model.AssistantQuotaStatus
+import com.uit.finance.core.network.generated.model.ParseTransactionRequest
+import com.uit.finance.core.network.generated.model.ParsedTransaction
 import com.uit.finance.core.network.generated.model.BudgetData
 import com.uit.finance.core.network.generated.model.RecurrenceRevisionData
 import com.uit.finance.core.network.generated.model.RecurringData
@@ -306,3 +320,53 @@ internal class GeneratedRecurringPayloadCodec(private val json: Json) : Recurrin
     private inline fun <E> enumOf(entries: List<E>, raw: String, value: (E) -> String): E =
         entries.firstOrNull { value(it) == raw } ?: throw IllegalArgumentException("Unknown enum value for sync payload")
 }
+
+// ---- Assistant (contract 2.5.0) ----
+
+internal class GeneratedAssistantApiAdapter(
+    baseUrl: String,
+    httpClient: HttpClient,
+) : AssistantApi {
+
+    private val delegate = GeneratedAssistantApi(baseUrl = baseUrl, httpClient = httpClient)
+
+    override suspend fun parseTransaction(request: ParseTransactionRequestDto): ParseTransactionResultDto =
+        delegate.parseTransaction(
+            parseTransactionRequest = ParseTransactionRequest(
+                text = request.text,
+                today = request.today,
+                categories = request.categories.map {
+                    AssistantCategory(
+                        id = it.id,
+                        name = it.name,
+                        kind = if (it.income) AssistantCategory.Kind.INCOME else AssistantCategory.Kind.EXPENSE,
+                    )
+                },
+                accounts = request.accounts.map { AssistantAccount(id = it.id, name = it.name, currency = it.currency) },
+                timeZone = request.timeZone,
+                locale = request.locale,
+                defaultAccountId = request.defaultAccountId,
+            ),
+        ).body().let { ParseTransactionResultDto(it.transactions.map { item -> item.toDto() }, it.quota.toDto()) }
+
+    override suspend fun quota(): AssistantQuotaDto = delegate.getAssistantQuota().body().toDto()
+}
+
+private fun AssistantQuotaStatus.toDto() = AssistantQuotaDto(limit = limit, used = used, remaining = remaining, resetAt = resetAt)
+
+private fun ParsedTransaction.toDto() = ParsedTransactionDto(
+    type = when (type) {
+        ParsedTransaction.Type.INCOME -> ParsedTransactionTypeDto.INCOME
+        ParsedTransaction.Type.EXPENSE -> ParsedTransactionTypeDto.EXPENSE
+        ParsedTransaction.Type.TRANSFER -> ParsedTransactionTypeDto.TRANSFER
+    },
+    amountMinor = amountMinor,
+    currency = currency,
+    categoryId = categoryId,
+    accountId = accountId,
+    occurredOn = occurredOn,
+    note = note,
+    payee = payee,
+    feeMinor = feeMinor,
+    counterAccountId = counterAccountId,
+)

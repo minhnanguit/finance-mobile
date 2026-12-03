@@ -9,8 +9,12 @@ import com.uit.finance.feature.settings.domain.usecase.DeleteAccountUseCase
 import com.uit.finance.feature.settings.domain.usecase.LogoutUseCase
 import com.uit.finance.feature.settings.domain.usecase.ObserveAccountProfileUseCase
 import com.uit.finance.feature.settings.domain.usecase.ObserveReminderSettingsUseCase
+import com.uit.finance.feature.settings.domain.usecase.ObserveVoiceAiUseCase
+import com.uit.finance.feature.settings.domain.usecase.ObserveVoiceQuotaUseCase
+import com.uit.finance.feature.settings.domain.usecase.RefreshVoiceQuotaUseCase
 import com.uit.finance.feature.settings.domain.usecase.SetReminderEnabledUseCase
 import com.uit.finance.feature.settings.domain.usecase.SetReminderTimeUseCase
+import com.uit.finance.feature.settings.domain.usecase.SetVoiceAiUseCase
 import com.uit.finance.feature.settings.domain.usecase.GetNotificationPermissionUseCase
 import com.uit.finance.feature.settings.domain.usecase.OpenNotificationSettingsUseCase
 import com.uit.finance.feature.settings.presentation.deleteaccount.DeleteAccountViewModel
@@ -25,7 +29,7 @@ import org.koin.dsl.module
 /**
  * Cần có trong graph: `SettingsAppInfo` (composeApp: version, link chính sách), `OidcAuthenticator` (core/auth),
  * `UserApi` + `TokenCache` (core/network), `SessionStore` + `TokenProvider` (core/datastore), `UserSession`
- * (core/session), `OutboxRepository` (core/sync).
+ * (core/session), `OutboxRepository` (core/sync), `VoiceSettingsRepository` (core/voice).
  */
 val settingsFeatureModule: Module = module {
     // data
@@ -43,6 +47,10 @@ val settingsFeatureModule: Module = module {
     factoryOf(::SetReminderTimeUseCase)
     factoryOf(::GetNotificationPermissionUseCase)
     factoryOf(::OpenNotificationSettingsUseCase)
+    factoryOf(::ObserveVoiceAiUseCase)
+    factoryOf(::SetVoiceAiUseCase)
+    factoryOf(::ObserveVoiceQuotaUseCase)
+    factoryOf(::RefreshVoiceQuotaUseCase)
 
     // presentation
     viewModelOf(::SettingsViewModel)

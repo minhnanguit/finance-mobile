@@ -15,6 +15,13 @@ import com.uit.finance.feature.settings.domain.usecase.ObserveAccountProfileUseC
 import com.uit.finance.feature.settings.domain.usecase.ObserveReminderSettingsUseCase
 import com.uit.finance.feature.settings.domain.usecase.SetReminderEnabledUseCase
 import com.uit.finance.feature.settings.domain.usecase.SetReminderTimeUseCase
+import com.uit.finance.feature.settings.domain.usecase.ObserveVoiceAiUseCase
+import com.uit.finance.feature.settings.domain.usecase.ObserveVoiceQuotaUseCase
+import com.uit.finance.feature.settings.domain.usecase.RefreshVoiceQuotaUseCase
+import com.uit.finance.feature.settings.domain.usecase.SetVoiceAiUseCase
+import com.uit.finance.core.voice.domain.VoiceQuota
+import com.uit.finance.core.voice.domain.VoiceQuotaRepository
+import com.uit.finance.core.voice.domain.VoiceSettingsRepository
 import com.uit.finance.feature.settings.domain.usecase.GetNotificationPermissionUseCase
 import com.uit.finance.feature.settings.domain.usecase.OpenNotificationSettingsUseCase
 import com.uit.finance.core.notification.NotificationPermission
@@ -53,6 +60,8 @@ class SettingsViewModelTest {
     private val accounts = FakeAccountRepository()
     private val reminders = FakeReminderSettingsRepository()
     private val notificationPermission = FakeNotificationPermission()
+    private val voice = FakeVoiceSettings()
+    private val quotas = FakeVoiceQuotas()
     private val appInfo = SettingsAppInfo("1.4.0", "https://finance.test/privacy")
 
     @BeforeTest
@@ -72,6 +81,10 @@ class SettingsViewModelTest {
         setReminderTime = SetReminderTimeUseCase(reminders),
         getNotificationPermission = GetNotificationPermissionUseCase(notificationPermission),
         openNotificationSettings = OpenNotificationSettingsUseCase(notificationPermission),
+        observeVoiceAi = ObserveVoiceAiUseCase(voice),
+        setVoiceAi = SetVoiceAiUseCase(voice),
+        observeVoiceQuota = ObserveVoiceQuotaUseCase(quotas),
+        refreshVoiceQuota = RefreshVoiceQuotaUseCase(quotas),
     )
 
     @Test
@@ -266,6 +279,57 @@ class SettingsViewModelTest {
         assertTrue(vm.state.value.reminder.enabled)
         assertTrue(vm.state.value.reminder.notificationsBlocked)
     }
+
+    @Test
+    fun `mở lại màn thì cập nhật số lượt còn lại`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertNull(vm.state.value.voiceQuotaLabel)
+
+        vm.onIntent(SettingsIntent.ScreenResumed)
+        advanceUntilIdle()
+
+        assertEquals("Còn 13/20 lượt hôm nay", vm.state.value.voiceQuotaLabel)
+    }
+
+    @Test
+    fun `bật AI phải xác nhận nội dung đồng ý còn tắt thì tắt ngay`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onIntent(SettingsIntent.VoiceAiToggled(true))
+        assertTrue(vm.state.value.isVoiceConsentOpen)
+        assertFalse(voice.enabled.value)
+        vm.onIntent(SettingsIntent.VoiceConsentDismissed)
+        assertFalse(voice.enabled.value)
+
+        vm.onIntent(SettingsIntent.VoiceAiToggled(true))
+        vm.onIntent(SettingsIntent.VoiceConsentAccepted)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.voiceAiEnabled)
+        assertFalse(vm.state.value.isVoiceConsentOpen)
+
+        vm.onIntent(SettingsIntent.VoiceAiToggled(false))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.voiceAiEnabled)
+    }
+}
+
+private class FakeVoiceQuotas : VoiceQuotaRepository {
+    private val known = MutableStateFlow<VoiceQuota?>(null)
+    override suspend fun check(): VoiceQuota? {
+        known.value = VoiceQuota(limit = 20, used = 7, resetAt = Instant.fromEpochSeconds(2_000_000_000))
+        return known.value
+    }
+    override fun observe(): Flow<VoiceQuota?> = known
+}
+
+private class FakeVoiceSettings : VoiceSettingsRepository {
+    val enabled = MutableStateFlow(false)
+    override fun consentAnswered() = true
+    override fun aiEnabled() = enabled.value
+    override fun observeAiEnabled(): Flow<Boolean> = enabled
+    override fun answerConsent(accept: Boolean) { enabled.value = accept }
 }
 
 private class FakeReminderSettingsRepository : ReminderSettingsRepository {

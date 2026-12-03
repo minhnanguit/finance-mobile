@@ -48,5 +48,9 @@
 	</dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dùng micro khi bạn bấm nút giọng nói để nói khoản thu chi.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Chuyển câu bạn nói thành chữ để điền sẵn giao dịch.</string>
 </dict>
 </plist>

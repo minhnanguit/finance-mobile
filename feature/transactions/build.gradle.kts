@@ -9,6 +9,9 @@ kotlin {
             implementation(projects.core.ledger)
             implementation(projects.core.sync)
             implementation(projects.core.ui)
+            implementation(projects.core.voice) // hiểu câu nói (VOICE-INPUT-PLAN)
+            implementation(projects.core.speech) // nhận giọng nói của hệ điều hành
+            implementation(libs.compose.ui.backhandler) // hỏi khi bấm Back lúc còn khoản chưa lưu
         }
         commonTest.dependencies {
             implementation(projects.core.ledgerTesting)

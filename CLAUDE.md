@@ -7,13 +7,14 @@ Client Kotlin Multiplatform (Android + iOS) dùng **Compose Multiplatform UI chu
 
 - Package gốc: `com.uit.finance` · compileSdk 36 · minSdk 26 · targetSdk 36
 - Kiến trúc đã **chốt** ở `../ARCHITECTURE.md` (repo-level, tiếng Việt). Không tự đổi.
-- Hợp đồng API: `api/openapi.yaml` là bản **copy nguyên văn** từ `finance-backend`, pin theo `api/VERSION` (hiện `2.4.0`). **Không sửa tay file này.**
+- Hợp đồng API: `api/openapi.yaml` là bản **copy nguyên văn** từ `finance-backend`, pin theo `api/VERSION` (hiện `2.5.0`). **Không sửa tay file này.**
 - Feature hiện có: `feature/auth` (reference feature: SignedOut + S6 + thông báo tài khoản đã xoá; login/register diễn ra trên **Keycloak** qua system browser, ADR-004) · `feature/settings` (tab Cá nhân: hồ sơ, đổi mật khẩu, chính sách quyền riêng tư, đăng xuất, xoá tài khoản — `../docs/SETTINGS-SECURITY-PLAN.md`, ADR-008) · `feature/home` (Trang chủ: thẻ ví, thu/chi tháng này, giao dịch gần đây, badge đồng bộ) · `feature/accounts` (danh sách ví, tạo/sửa ví) · `feature/transactions` (lịch sử + tìm kiếm/lọc/dòng tổng, thêm/sửa giao dịch + phí chuyển, danh mục) · `feature/reports` (báo cáo thu/chi theo tháng/năm, donut theo danh mục, cột xu hướng, `../docs/REPORTS-PLAN.md`) · `feature/budgets` (tab Ngân sách: tiến độ theo tháng, tạo/sửa/xoá) · `feature/recurring` (Khoản định kỳ, mở từ Trang chủ: cần xác nhận / sắp đến hạn / tạo-sửa theo phiên bản, `../RECURRING-PLAN.md`, ADR-009 backend).
 - UI theo bản thiết kế tham chiếu Purrweb "Finance Mobile iOS App" (dribbble.com/shots/21793126): Montserrat, sage `#94C1B2` / cam đào `#FFC789` / nền `#121212`. Token và component ở `core/designsystem`; icon là Lucide nhưng **chỉ** import trong `FinanceIcons.kt`.
 - Dữ liệu ledger (ví, danh mục, giao dịch) + sync offline-first: `core/ledger` + `core/sync`, theo `../docs/LEDGER-PLAN.md`.
 - Ngân sách theo danh mục (ADR-007 backend, `../docs/BUDGET-PLAN.md`): dữ liệu + sync ở `core/budget`; "đã chi" tính từ giao dịch qua `SpendingRepository` (core/ledger), không lưu; màn hình ở `feature/budgets`.
 - Khoản định kỳ (ADR-009): `core/recurring` giữ khoản + timeline, ghi có điều kiện (revision), engine lịch thuần Kotlin, generator sinh giao dịch nháp id UUIDv5 + op `CREATE` (chỉ ghi khi chưa có), thông báo nhắc cục bộ; màn hình ở `feature/recurring`.
 - Tự ghi từ thông báo ngân hàng (`../AUTO-CAPTURE-PLANed.md`): `core/notification` giữ `BankNotificationListener` (Android `NotificationListenerService`) + port `NotificationIngress`/`NotificationAccess`; `core/capture` đọc tin (parser Kotlin thuần, lọc OTP, che số), id UUIDv5 theo nội dung, ghi **nháp** qua `LedgerOccurrenceWriter` (op `CREATE`); màn hình ở `feature/capture` (cài đặt, Chờ xác nhận, dán tin nhắn). iOS chỉ có màn dán.
+- Nhập bằng giọng nói (`../VOICE-INPUT-PLAN-v3.md`, ADR-010 backend): `core/speech` nhận giọng nói bằng công cụ của hệ điều hành (Android `SpeechRecognizer`, iOS `SFSpeechRecognizer`) + quyền micro; `core/voice` hiểu câu (AI qua `POST /assistant/parse-transaction`, lỗi/tắt AI thì bộ đọc tiếng Việt trên máy), không bao giờ tự lưu; nút micro ở editor thêm giao dịch.
 - `finance-backend` là repo riêng — **không sửa từ đây**.
 
 ## 2. Commands
@@ -32,7 +33,7 @@ Mọi lệnh thường dùng đều là target trong `Makefile`. Gõ `make` đ�
 | `make crash` | Chỉ theo dõi warning + crash |
 | `make apk` | Build APK debug, không cài |
 | `make test` | Unit test **mọi module KMP** (chạy trên host JVM) |
-| `make arch` | 30 luật Konsist |
+| `make arch` | 31 luật Konsist |
 | `make bench` | Benchmark tìm kiếm + báo cáo trên SQLCipher thật, 50k giao dịch (instrumented test, **cần máy ảo đang chạy**); in bảng số đo từ logcat |
 | `make lint` | Android Lint cho `composeApp` |
 | `make tunnel URL=https://…` | Trỏ build debug tới URL HTTPS của `make tunnel` bên backend (ghi `finance.publicBaseUrl` vào `local.properties`). Có URL thì APK **tắt** cleartext |
@@ -108,6 +109,11 @@ core/capture          Tự ghi từ thông báo ngân hàng: BankMessageParser (
                       tiền. Module duy nhất đụng bảng capture
 core/session          UserSession: sau /me mở DB của user + chạy sync; đăng xuất xoá DB + khoá; DB của user khác trên máy;
                       UserDataCleaner (dữ liệu theo user ngoài DB); discardDeletedAccount + SessionNotice
+core/voice            Hiểu câu nói thành giao dịch nháp: LocalVoiceParser + VoiceAmountParser (tiếng Việt, chạy trên máy),
+                      DefaultVoiceInterpreter (AI qua AssistantApi khi đã đồng ý, rơi về bộ đọc trên máy; số tiền hai bên khác nhau thì
+                      đánh dấu cần kiểm tra), VoiceSettingsRepository (đồng ý / bật AI, theo user + phiên bản nội dung), VoiceForeignAmount (tiền tệ theo câu nói, không theo ví), VoiceOutcome (điền / hết lượt / gọi quá nhanh) + VoiceQuotaRepository (hạn mức theo user). `voice-sentences.json` là bản copy của backend
+core/speech           SpeechInput (Partial/Final/Error) + SpeechPermission; Android SpeechRecognizer + SpeechPermissionActivity,
+                      iOS SFSpeechRecognizer + AVAudioEngine. Toàn bộ API nhận giọng nói / micro bị nhốt trong module này
 core/notification     Port thông báo cục bộ, quyền thông báo, sự kiện bấm thông báo, và listener đọc thông báo app khác
                       (BankNotificationListener → NotificationIngress, NotificationAccess); Android dùng WorkManager,
                       iOS dùng UNUserNotificationCenter. Toàn bộ API thông báo nền tảng bị nhốt trong module này
@@ -151,7 +157,7 @@ feature/settings      Tab "Cá nhân": domain (hồ sơ, đổi mật khẩu, đ
                       Không có cài đặt đồng bộ (trạng thái + làm mới ở Trang chủ)
 feature/capture       domain (setup, hộp Chờ xác nhận, dán tin) + presentation (setup: bật, quyền, ngân hàng, danh mục mặc định;
                       inbox: xác nhận/sửa/bỏ qua, chọn ví, tự nhập; paste). Mở editor giao dịch qua callback
-architecture-test     30 luật Konsist (JVM)
+architecture-test     31 luật Konsist (JVM)
 ```
 
 Chiều phụ thuộc: **`presentation → domain ← data`**. Feature không phụ thuộc feature. Core không phụ thuộc feature.
@@ -163,7 +169,7 @@ Mỗi Gradle module expose **đúng một** Koin module public (`coreNetworkModu
 
 | File | Nội dung |
 |---|---|
-| `architecture-boundaries.md` | presentation ↛ data, domain thuần, feature isolation, 30 luật Konsist |
+| `architecture-boundaries.md` | presentation ↛ data, domain thuần, feature isolation, 31 luật Konsist |
 | `mvi-and-state.md` | MviViewModel, State/Intent/Effect, Route vs Screen |
 | `kmp-and-platform.md` | source set, expect/actual, Dispatchers, giới hạn iOS |
 | `contract-pinning.md` | `api/openapi.yaml` pin, generated client chỉ ở `core/network` |
