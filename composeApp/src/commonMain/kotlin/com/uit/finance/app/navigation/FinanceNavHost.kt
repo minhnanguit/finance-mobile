@@ -131,6 +131,7 @@ private fun MainNavHost(isAuthenticated: Boolean) {
                 transactionsNavGraph(
                     onBack = { navController.navigateUp() },
                     onOpenTransaction = { id -> navController.navigateSingleTop(TransactionEditorDestination(id)) },
+                    onAddByVoice = { navController.navigateSingleTop(TransactionEditorDestination(voice = true)) },
                     onOpenCategories = { kind -> navController.navigateSingleTop(CategoriesDestination(kind.name)) },
                     onOpenCategory = { id, kind -> navController.navigateSingleTop(CategoryEditorDestination(id, kind.name)) },
                     onCreateAccount = { navController.navigateSingleTop(AccountEditorDestination()) },
@@ -228,5 +229,6 @@ private fun NavHostController.open(target: HomeTarget) = when (target) {
     HomeTarget.Recurring -> navigateSingleTop(RecurringDestination)
     HomeTarget.PendingReview -> navigateSingleTop(CaptureInboxDestination)
     HomeTarget.AddTransaction -> navigateSingleTop(TransactionEditorDestination())
+    HomeTarget.AddTransactionByVoice -> navigateSingleTop(TransactionEditorDestination(voice = true))
     is HomeTarget.EditTransaction -> navigateSingleTop(TransactionEditorDestination(target.transactionId))
 }

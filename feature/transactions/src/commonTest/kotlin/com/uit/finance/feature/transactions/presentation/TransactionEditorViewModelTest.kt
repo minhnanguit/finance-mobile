@@ -82,8 +82,8 @@ class TransactionEditorViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(transactionId: String? = null, initialNote: String? = null) = TransactionEditorViewModel(
-        args = TransactionEditorArgs(transactionId, initialNote),
+    private fun viewModel(transactionId: String? = null, initialNote: String? = null, voice: Boolean = false) = TransactionEditorViewModel(
+        args = TransactionEditorArgs(transactionId, initialNote, voice),
         observeFormData = ObserveTransactionFormDataUseCase(accounts, categories),
         observeTransaction = ObserveTransactionUseCase(transactions),
         saveTransaction = SaveTransactionUseCase(transactions, categories, TestClock(NOON_2023_11_14)),
@@ -291,6 +291,19 @@ class TransactionEditorViewModelTest {
         assertEquals("", vm.state.value.amount)
         assertEquals(null, vm.state.value.voice)
         assertTrue(vm.state.value.voiceBanner!!.resolve().startsWith("Chưa hiểu"))
+    }
+
+    @Test
+    fun `mở từ nhấn giữ nút cộng thì nghe ngay một lần`() = runTest(dispatcher) {
+        speech.endless = true
+        val vm = viewModel(voice = true)
+        runCurrent()
+
+        assertEquals(VoicePhase.Listening, vm.state.value.voice?.phase)
+        vm.onIntent(TransactionEditorIntent.VoiceDismissed)
+        accounts.accounts.value = accounts.accounts.value.reversed()
+        runCurrent()
+        assertEquals(null, vm.state.value.voice)
     }
 
     @Test

@@ -14,6 +14,9 @@ import kotlinx.serialization.Serializable
  */
 sealed interface HomeTarget {
     data object AddTransaction : HomeTarget
+
+    /** Nhấn giữ nút "Thêm": mở form và nghe ngay. */
+    data object AddTransactionByVoice : HomeTarget
     data class EditTransaction(val transactionId: String) : HomeTarget
     data object Transactions : HomeTarget
     data object Accounts : HomeTarget

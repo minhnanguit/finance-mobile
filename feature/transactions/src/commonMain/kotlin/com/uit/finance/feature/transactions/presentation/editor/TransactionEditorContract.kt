@@ -9,7 +9,8 @@ import kotlinx.datetime.LocalDate
 
 /** Tham số mở màn (qua Koin `parametersOf`). `transactionId == null` là thêm mới. */
 /** [initialNote]: ghi chú điền sẵn khi tạo mới (vd. tin ngân hàng không đọc được, đã che số tài khoản). */
-data class TransactionEditorArgs(val transactionId: String?, val initialNote: String? = null)
+/** [startWithVoice]: mở bảng nghe ngay khi form sẵn sàng (nhấn giữ nút +). */
+data class TransactionEditorArgs(val transactionId: String?, val initialNote: String? = null, val startWithVoice: Boolean = false)
 
 data class TransactionEditorState(
     val isLoading: Boolean = true,

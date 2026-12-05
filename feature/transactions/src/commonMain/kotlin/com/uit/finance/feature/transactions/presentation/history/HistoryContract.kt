@@ -74,6 +74,9 @@ data class DatePickerUi(val bound: DateBound, val selected: LocalDate, val range
 sealed interface HistoryIntent {
     data object LoadMore : HistoryIntent
     data object AddClicked : HistoryIntent
+
+    /** Nhấn giữ nút +: thêm giao dịch bằng giọng nói. */
+    data object AddByVoiceClicked : HistoryIntent
     data class ItemClicked(val transactionId: String) : HistoryIntent
     data object CategoriesClicked : HistoryIntent
     data class DeleteSwiped(val transactionId: String) : HistoryIntent
@@ -109,6 +112,7 @@ sealed interface HistoryIntent {
 
 sealed interface HistoryEffect {
     data class OpenEditor(val transactionId: String?) : HistoryEffect
+    data object OpenVoiceEditor : HistoryEffect
     data object OpenCategories : HistoryEffect
     data object Close : HistoryEffect
 }

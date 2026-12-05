@@ -120,6 +120,7 @@ internal class HistoryViewModel(
     override fun onIntent(intent: HistoryIntent) = when (intent) {
         HistoryIntent.LoadMore -> loadMore()
         HistoryIntent.AddClicked -> sendEffect(HistoryEffect.OpenEditor(null))
+        HistoryIntent.AddByVoiceClicked -> sendEffect(HistoryEffect.OpenVoiceEditor)
         is HistoryIntent.ItemClicked -> sendEffect(HistoryEffect.OpenEditor(intent.transactionId))
         HistoryIntent.CategoriesClicked -> sendEffect(HistoryEffect.OpenCategories)
         is HistoryIntent.DeleteSwiped -> deleteLater(intent.transactionId)

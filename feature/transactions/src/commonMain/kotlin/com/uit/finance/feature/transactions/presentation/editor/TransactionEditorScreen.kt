@@ -65,11 +65,12 @@ import org.koin.core.parameter.parametersOf
 internal fun TransactionEditorRoute(
     transactionId: String?,
     initialNote: String? = null,
+    startWithVoice: Boolean = false,
     onClose: () -> Unit,
     onCreateAccount: () -> Unit,
     onOpenCategories: (CategoryKind) -> Unit,
-    viewModel: TransactionEditorViewModel = koinViewModel(key = "transaction-editor-$transactionId") {
-        parametersOf(TransactionEditorArgs(transactionId, initialNote))
+    viewModel: TransactionEditorViewModel = koinViewModel(key = "transaction-editor-$transactionId-$startWithVoice") {
+        parametersOf(TransactionEditorArgs(transactionId, initialNote, startWithVoice))
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

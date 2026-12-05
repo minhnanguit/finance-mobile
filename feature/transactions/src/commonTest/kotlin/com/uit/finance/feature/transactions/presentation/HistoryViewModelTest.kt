@@ -187,6 +187,8 @@ class HistoryViewModelTest {
             assertEquals(HistoryEffect.OpenEditor("t9"), awaitItem())
             vm.onIntent(HistoryIntent.AddClicked)
             assertEquals(HistoryEffect.OpenEditor(null), awaitItem())
+            vm.onIntent(HistoryIntent.AddByVoiceClicked)
+            assertEquals(HistoryEffect.OpenVoiceEditor, awaitItem())
         }
     }
 

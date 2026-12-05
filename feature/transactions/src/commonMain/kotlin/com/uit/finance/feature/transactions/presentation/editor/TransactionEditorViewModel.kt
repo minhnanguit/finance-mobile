@@ -87,6 +87,7 @@ internal class TransactionEditorViewModel(
 
     /** Câu đã nghe và nguồn hiểu nó, để viết dải thông báo cho từng khoản. */
     private var heard: Heard? = null
+    private var voiceAutoStarted = false
 
     private class Heard(val sentence: String, val source: VoiceSource)
 
@@ -116,6 +117,11 @@ internal class TransactionEditorViewModel(
                 .onEach { data ->
                     formData = data
                     setState { withOptions().copy(isLoading = false) }
+                    // Mở từ nhấn giữ nút +: nghe ngay khi form đã có ví, chỉ một lần.
+                    if (args.startWithVoice && !voiceAutoStarted && currentState.hasAccounts) {
+                        voiceAutoStarted = true
+                        onVoiceClicked()
+                    }
                 }
                 .launchIn(viewModelScope)
         }

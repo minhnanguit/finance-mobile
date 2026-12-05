@@ -52,6 +52,7 @@ import org.koin.core.parameter.parametersOf
 @Composable
 internal fun HistoryRoute(
     onOpenEditor: (transactionId: String?) -> Unit,
+    onAddByVoice: () -> Unit,
     onOpenCategories: () -> Unit,
     args: HistoryArgs = HistoryArgs(),
     onBack: () -> Unit = {},
@@ -62,6 +63,7 @@ internal fun HistoryRoute(
         viewModel.effects.collect { effect ->
             when (effect) {
                 is HistoryEffect.OpenEditor -> onOpenEditor(effect.transactionId)
+                HistoryEffect.OpenVoiceEditor -> onAddByVoice()
                 HistoryEffect.OpenCategories -> onOpenCategories()
                 HistoryEffect.Close -> onBack()
             }
@@ -133,7 +135,7 @@ internal fun HistoryScreen(
                     state.sections.isEmpty() -> EmptyState(
                         icon = FinanceIcons.Receipt,
                         title = "Chưa có giao dịch",
-                        message = "Chạm + để ghi khoản thu chi đầu tiên.",
+                        message = "Chạm + để ghi khoản thu chi đầu tiên, hoặc nhấn giữ + để nói.",
                         actionLabel = "Thêm giao dịch",
                         onAction = { onIntent(HistoryIntent.AddClicked) },
                         modifier = horizontal,
@@ -146,6 +148,8 @@ internal fun HistoryScreen(
             icon = FinanceIcons.Add,
             contentDescription = "Thêm giao dịch",
             onClick = { onIntent(HistoryIntent.AddClicked) },
+            onLongClick = { onIntent(HistoryIntent.AddByVoiceClicked) },
+            onLongClickLabel = "Thêm bằng giọng nói",
             modifier = Modifier.align(Alignment.BottomEnd).padding(spacing.lg),
         )
         val undoing = state.pendingDeleteId != null
