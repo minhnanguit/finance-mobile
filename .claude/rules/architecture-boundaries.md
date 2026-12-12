@@ -15,7 +15,7 @@ presentation ──► domain ◄── data
 
 Một feature = **một Gradle module** chứa cả ba package `domain/`, `data/`, `presentation/` (+ `di/`). Không tách thành 3 Gradle module.
 
-## 30 luật Konsist (file `architecture-test/src/test/kotlin/…`)
+## 31 luật Konsist (file `architecture-test/src/test/kotlin/…`)
 
 ### `LayerDependencyRulesTest`
 
@@ -31,6 +31,7 @@ Một feature = **một Gradle module** chứa cả ba package `domain/`, `data/
 | Browser API bị nhốt | Chỉ `core/auth` được import `androidx.browser.` / `platform.AuthenticationServices.` (ADR-004) |
 | Xác thực thiết bị bị nhốt | Chỉ `core/applock` được import `androidx.biometric.` / `platform.LocalAuthentication.` (ADR-008 K1). Module đã gỡ 2026-11-12, nên hiện tại không nơi nào được dùng |
 | Notification API bị nhốt | Chỉ `core/notification` được import `android.app.Notification`, `NotificationChannel`, `NotificationManager`, `android.service.notification.` (listener đọc thông báo app khác) và `platform.UserNotifications.` |
+| Speech API bị nhốt | Chỉ `core/speech` được dùng `android.speech.`, `platform.Speech.`, `platform.AVFAudio.` (VOICE-INPUT-PLAN S6) |
 | Cấm WebView | `android.webkit.` / `platform.WebKit.` bị cấm mọi nơi — login phải qua system browser (RFC 8252) |
 | Cấm `GlobalScope` | Tuyệt đối, mọi module |
 

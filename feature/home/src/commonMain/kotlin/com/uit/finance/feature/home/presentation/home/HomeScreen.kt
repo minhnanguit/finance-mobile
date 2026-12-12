@@ -285,7 +285,14 @@ private fun AccountsPager(
 @Composable
 private fun QuickActions(onOpen: (HomeTarget) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        QuickActionButton(FinanceIcons.Add, "Thêm", { onOpen(HomeTarget.AddTransaction) }, Modifier.weight(1f))
+        QuickActionButton(
+            icon = FinanceIcons.Add,
+            label = "Thêm",
+            onClick = { onOpen(HomeTarget.AddTransaction) },
+            onLongClick = { onOpen(HomeTarget.AddTransactionByVoice) },
+            onLongClickLabel = "Thêm bằng giọng nói",
+            modifier = Modifier.weight(1f),
+        )
         QuickActionButton(FinanceIcons.Wallet, "Ví", { onOpen(HomeTarget.Accounts) }, Modifier.weight(1f))
         QuickActionButton(FinanceIcons.Reports, "Báo cáo", { onOpen(HomeTarget.Reports) }, Modifier.weight(1f))
         QuickActionButton(FinanceIcons.Calendar, "Định kỳ", { onOpen(HomeTarget.Recurring) }, Modifier.weight(1f))

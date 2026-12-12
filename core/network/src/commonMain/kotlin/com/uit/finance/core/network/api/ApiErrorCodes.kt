@@ -16,4 +16,10 @@ object ApiErrorCodes {
 
     /** 410 ở pull: server đã dọn tombstone cũ hơn cursor (máy offline quá lâu, ADR-008 T3). */
     const val CURSOR_EXPIRED: String = "sync.cursor_expired"
+
+    /** 503 ở `/assistant/parse-transaction`: dịch vụ AI lỗi hoặc chưa cấu hình. App dùng bộ đọc trên máy. */
+    const val ASSISTANT_UNAVAILABLE: String = "assistant.unavailable"
+
+    /** 429: hết hạn mức AI trong ngày (khác `request.rate_limited` là gọi quá nhanh). */
+    const val ASSISTANT_QUOTA_EXCEEDED: String = "assistant.quota_exceeded"
 }

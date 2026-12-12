@@ -39,6 +39,7 @@ import com.uit.finance.core.designsystem.component.SettingsSwitch
 import com.uit.finance.core.designsystem.component.TimePickerSheet
 import com.uit.finance.core.designsystem.icon.FinanceIcons
 import com.uit.finance.core.designsystem.theme.FinanceTheme
+import com.uit.finance.core.voice.domain.VoiceConsent
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -145,6 +146,22 @@ internal fun SettingsScreen(
                         onClick = { onIntent(SettingsIntent.AutoCaptureClicked) },
                         trailing = { SettingsChevron() },
                     )
+                    SettingsItem(
+                        icon = FinanceIcons.Mic,
+                        title = "Dùng AI để hiểu câu nói",
+                        subtitle = if (state.voiceAiEnabled) {
+                            state.voiceQuotaLabel ?: "Câu nói được gửi tới Google Gemini"
+                        } else {
+                            "Chỉ hiểu câu đơn giản trên máy"
+                        },
+                        onClick = { onIntent(SettingsIntent.VoiceAiToggled(!state.voiceAiEnabled)) },
+                        trailing = {
+                            SettingsSwitch(
+                                checked = state.voiceAiEnabled,
+                                onCheckedChange = { onIntent(SettingsIntent.VoiceAiToggled(it)) },
+                            )
+                        },
+                    )
                 }
             }
             item(key = "about") {
@@ -206,6 +223,16 @@ internal fun SettingsScreen(
             destructive = true,
             onConfirm = { onIntent(SettingsIntent.LogoutConfirmed) },
             onDismiss = { onIntent(SettingsIntent.LogoutWarningDismissed) },
+        )
+    }
+    if (state.isVoiceConsentOpen) {
+        ConfirmDialog(
+            title = "Dùng AI để hiểu câu nói?",
+            message = VoiceConsent.TEXT,
+            confirmLabel = "Đồng ý dùng AI",
+            dismissLabel = "Không",
+            onConfirm = { onIntent(SettingsIntent.VoiceConsentAccepted) },
+            onDismiss = { onIntent(SettingsIntent.VoiceConsentDismissed) },
         )
     }
     if (state.isTimePickerOpen) {

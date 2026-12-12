@@ -1,9 +1,11 @@
 package com.uit.finance.core.network.di
 
+import com.uit.finance.core.network.api.AssistantApi
 import com.uit.finance.core.network.api.SyncApi
 import com.uit.finance.core.network.api.UserApi
 import com.uit.finance.core.network.api.internal.GeneratedBudgetPayloadCodec
 import com.uit.finance.core.network.api.internal.GeneratedRecurringPayloadCodec
+import com.uit.finance.core.network.api.internal.GeneratedAssistantApiAdapter
 import com.uit.finance.core.network.api.internal.GeneratedSyncApiAdapter
 import com.uit.finance.core.network.api.internal.GeneratedSyncPayloadCodec
 import com.uit.finance.core.network.api.internal.GeneratedUserApiAdapter
@@ -46,6 +48,7 @@ val coreNetworkModule: Module = module {
     single<TokenCache> { KtorTokenCache(get()) }
     single<UserApi> { GeneratedUserApiAdapter(baseUrl = get<NetworkConfig>().baseUrl, httpClient = get()) }
     single<SyncApi> { GeneratedSyncApiAdapter(baseUrl = get<NetworkConfig>().baseUrl, httpClient = get()) }
+    single<AssistantApi> { GeneratedAssistantApiAdapter(baseUrl = get<NetworkConfig>().baseUrl, httpClient = get()) }
     single<SyncPayloadCodec> { GeneratedSyncPayloadCodec(json = get()) }
     single<BudgetPayloadCodec> { GeneratedBudgetPayloadCodec(json = get()) }
     single<RecurringPayloadCodec> { GeneratedRecurringPayloadCodec(json = get()) }

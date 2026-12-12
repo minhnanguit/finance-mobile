@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Finance API
-  version: 2.4.0
+  version: 2.5.0
   description: |
     API contract của finance-backend, là single source of truth: backend generate server interface,
     app mobile generate client từ file này.
@@ -51,6 +51,14 @@ info:
       `limit_reached` (≤ 200 khoản còn hiệu lực, ≤ 2.000 khoản chưa xoá), `not_found` (REJECTED).
     - Server không tự sinh giao dịch; app sinh khi đến hạn.
 
+    Nhập giao dịch bằng giọng nói (2.5.0, chỉ thêm, không breaking, ADR-010)
+    - `POST /api/v1/assistant/parse-transaction`: app gửi câu đã chuyển từ giọng nói cùng danh mục và ví của
+      user, server nhờ mô hình AI tách thành các trường của giao dịch. Server không lưu gì; app luôn để user
+      xác nhận trước khi ghi.
+    - `503 assistant.unavailable` khi dịch vụ AI lỗi, quá 4,5 giây hoặc chưa cấu hình: app dùng bộ đọc trên máy.
+    - Ngoại lệ của quy ước write endpoint: không cần `Idempotency-Key`.
+    - Hạn mức AI mỗi ngày của từng user: hết thì `429 assistant.quota_exceeded`, xem ở `GET /api/v1/assistant/quota`.
+
     Breaking changes so với 1.0.0
     - Xoá `/api/v1/auth/register`, `/login`, `/refresh`, `/logout` cùng các schema đi kèm.
     - `UserProfile.id` là internal id, không phải `sub` của Keycloak.
@@ -62,6 +70,8 @@ tags:
     description: Current user
   - name: sync
     description: Đồng bộ offline-first giữa app và server (ADR-002)
+  - name: assistant
+    description: Trợ giúp nhập liệu bằng AI (ADR-010)
 # Chỉ khai http bearer. KHÔNG thêm scheme `openIdConnect`: generator Kotlin multiplatform 7.14 sinh code
 # sai cú pháp cho scheme đó (`mapOf(, ...`), làm gãy build của finance-mobile.
 security:
@@ -189,6 +199,56 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/assistant/quota:
+    get:
+      tags: [assistant]
+      operationId: getAssistantQuota
+      summary: Hạn mức AI còn lại trong ngày của user
+      description: Không trừ lượt. Gọi khi mở bảng nghe, vào cài đặt, và sau `429 assistant.quota_exceeded`.
+      responses:
+        '200':
+          description: Hạn mức hiện tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantQuotaStatus'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/assistant/parse-transaction:
+    post:
+      tags: [assistant]
+      operationId: parseTransaction
+      summary: Tách câu nói thành các trường của giao dịch
+      description: |
+        Không ghi gì vào sổ. `categoryId` / `accountId` trong kết quả luôn nằm trong danh sách gửi lên hoặc
+        null. Trường không chắc chắn là null. Mảng rỗng khi không hiểu được câu.
+
+        Có hai loại `429`, phân biệt bằng `code`: `request.rate_limited` (gọi quá nhanh, kèm `Retry-After`) và
+        `assistant.quota_exceeded` (hết lượt trong ngày, gọi `GET /api/v1/assistant/quota` để biết giờ mở lại).
+        Chỉ trả `200` mới trừ một lượt.
+
+        Không cần `Idempotency-Key` (gửi thì server bỏ qua): không ghi gì, và response không được lưu lại.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseTransactionRequest'
+      responses:
+        '200':
+          description: Các giao dịch tách được (có thể rỗng)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseTransactionResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 components:
   securitySchemes:
     bearerAuth:
@@ -652,6 +712,104 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/FieldError'
+    ParseTransactionRequest:
+      type: object
+      required: [text, today, categories, accounts]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Câu đã chuyển từ giọng nói (hoặc user gõ)
+        today:
+          type: string
+          format: date
+          description: Ngày hôm nay theo máy của user, để hiểu "hôm qua", "thứ hai tuần trước"
+        timeZone:
+          type: string
+          description: IANA, ví dụ `Asia/Ho_Chi_Minh`
+        locale:
+          type: string
+          description: Ngôn ngữ của câu nói. Hiện chỉ nhận `vi-VN`; bỏ trống là `vi-VN`.
+        defaultAccountId:
+          type: string
+          maxLength: 64
+          description: Ví đang chọn trên form. Chỉ dùng làm ví đi của câu chuyển tiền không nêu ví đi.
+        categories:
+          type: array
+          maxItems: 300
+          items:
+            $ref: '#/components/schemas/AssistantCategory'
+        accounts:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AssistantAccount'
+    AssistantCategory:
+      type: object
+      required: [id, name, kind]
+      properties:
+        id: { type: string, maxLength: 64 }
+        name: { type: string, maxLength: 100 }
+        kind: { type: string, enum: [INCOME, EXPENSE] }
+    AssistantAccount:
+      type: object
+      required: [id, name, currency]
+      properties:
+        id: { type: string, maxLength: 64 }
+        name: { type: string, maxLength: 100 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+    AssistantQuotaStatus:
+      type: object
+      required: [limit, used, remaining, resetAt]
+      properties:
+        limit: { type: integer, format: int32 }
+        used: { type: integer, format: int32 }
+        remaining: { type: integer, format: int32 }
+        resetAt: { type: string, format: date-time, description: Lúc hạn mức mở lại }
+    ParseTransactionResponse:
+      type: object
+      required: [transactions, quota]
+      properties:
+        quota:
+          $ref: '#/components/schemas/AssistantQuotaStatus'
+        transactions:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/ParsedTransaction'
+    ParsedTransaction:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [INCOME, EXPENSE, TRANSFER] }
+        feeMinor:
+          type: integer
+          format: int64
+          nullable: true
+          description: Phí chuyển, minor units của `currency`. Chỉ có ở `TRANSFER`.
+        counterAccountId:
+          type: string
+          nullable: true
+          description: Ví nhận. Chỉ có ở `TRANSFER`, luôn khác và cùng tiền tệ với `accountId`.
+        amountMinor:
+          type: integer
+          format: int64
+          nullable: true
+          description: Minor units của `currency`, 1…10^15. Cùng có hoặc cùng null với `currency`.
+        currency:
+          type: string
+          nullable: true
+          minLength: 3
+          maxLength: 3
+          description: |
+            ISO-4217. Câu nói không nêu ngoại tệ thì là `VND`, kể cả khi ví dùng tiền khác; app chỉ điền số tiền
+            khi trùng tiền tệ của ví.
+        categoryId: { type: string, nullable: true }
+        accountId: { type: string, nullable: true }
+        occurredOn: { type: string, format: date, nullable: true }
+        note: { type: string, nullable: true, maxLength: 500 }
+        payee: { type: string, nullable: true, maxLength: 100 }
   responses:
     BadRequest:
       description: Request malformed hoặc không pass validation
@@ -698,6 +856,12 @@ components:
             $ref: '#/components/schemas/Problem'
     UnprocessableEntity:
       description: Dùng lại Idempotency-Key với payload khác
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: Dịch vụ phụ trợ (AI) đang lỗi hoặc chưa cấu hình. Không phải lỗi của request; thử lại sau.
       content:
         application/problem+json:
           schema:

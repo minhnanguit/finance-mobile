@@ -82,6 +82,8 @@ kotlin {
             implementation(projects.core.budget)
             implementation(projects.core.recurring)
             implementation(projects.core.capture)
+            implementation(projects.core.voice)
+            implementation(projects.core.speech)
             implementation(projects.core.session)
             implementation(projects.feature.auth)
             implementation(projects.feature.home)

@@ -41,8 +41,8 @@ data class FilteredTransactionsDestination(
     }
 }
 
-/** Thêm (`transactionId == null`) hoặc sửa giao dịch. */
-@Serializable data class TransactionEditorDestination(val transactionId: String? = null, val note: String? = null)
+/** Thêm (`transactionId == null`) hoặc sửa giao dịch. [voice]: thêm mới và mở bảng nghe ngay (nhấn giữ nút +). */
+@Serializable data class TransactionEditorDestination(val transactionId: String? = null, val note: String? = null, val voice: Boolean = false)
 
 /** Quản lý danh mục; [kind] là tên `CategoryKind` mở sẵn (route chỉ mang kiểu cơ bản). */
 @Serializable data class CategoriesDestination(val kind: String = CategoryKind.EXPENSE.name)
@@ -54,16 +54,22 @@ data class FilteredTransactionsDestination(
 fun NavGraphBuilder.transactionsNavGraph(
     onBack: () -> Unit,
     onOpenTransaction: (transactionId: String?) -> Unit,
+    onAddByVoice: () -> Unit,
     onOpenCategories: (CategoryKind) -> Unit,
     onOpenCategory: (categoryId: String?, kind: CategoryKind) -> Unit,
     onCreateAccount: () -> Unit,
 ) {
     composable<TransactionsDestination> {
-        HistoryRoute(onOpenEditor = onOpenTransaction, onOpenCategories = { onOpenCategories(CategoryKind.EXPENSE) })
+        HistoryRoute(
+            onOpenEditor = onOpenTransaction,
+            onAddByVoice = onAddByVoice,
+            onOpenCategories = { onOpenCategories(CategoryKind.EXPENSE) },
+        )
     }
     composable<FilteredTransactionsDestination> { entry ->
         HistoryRoute(
             onOpenEditor = onOpenTransaction,
+            onAddByVoice = onAddByVoice,
             onOpenCategories = { onOpenCategories(CategoryKind.EXPENSE) },
             args = HistoryArgs(initialFilter = entry.toRoute<FilteredTransactionsDestination>().toFilter(), showBack = true),
             onBack = onBack,
@@ -74,6 +80,7 @@ fun NavGraphBuilder.transactionsNavGraph(
         TransactionEditorRoute(
             transactionId = destination.transactionId,
             initialNote = destination.note,
+            startWithVoice = destination.voice,
             onClose = onBack,
             onCreateAccount = onCreateAccount,
             onOpenCategories = onOpenCategories,

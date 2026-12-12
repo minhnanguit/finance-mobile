@@ -13,6 +13,16 @@ import com.uit.finance.feature.transactions.domain.usecase.SetCategoryArchivedUs
 import com.uit.finance.feature.transactions.presentation.categories.CategoriesViewModel
 import com.uit.finance.feature.transactions.presentation.categoryeditor.CategoryEditorViewModel
 import com.uit.finance.feature.transactions.presentation.editor.TransactionEditorViewModel
+import com.uit.finance.feature.transactions.presentation.editor.VoiceDeps
+import com.uit.finance.feature.transactions.domain.usecase.AnswerVoiceConsentUseCase
+import com.uit.finance.feature.transactions.domain.usecase.CheckVoiceQuotaUseCase
+import com.uit.finance.feature.transactions.domain.usecase.InterpretVoiceUseCase
+import com.uit.finance.feature.transactions.domain.usecase.IsSpeechAvailableUseCase
+import com.uit.finance.feature.transactions.domain.usecase.IsVoiceConsentNeededUseCase
+import com.uit.finance.feature.transactions.domain.usecase.ListenSpeechUseCase
+import com.uit.finance.feature.transactions.domain.usecase.OpenMicSettingsUseCase
+import com.uit.finance.feature.transactions.domain.usecase.RequestMicPermissionUseCase
+import com.uit.finance.feature.transactions.domain.usecase.StopListeningUseCase
 import com.uit.finance.feature.transactions.presentation.history.HistoryViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
@@ -35,6 +45,17 @@ val transactionsFeatureModule: Module = module {
     factoryOf(::ObserveCategoriesUseCase)
     factoryOf(::SaveCategoryUseCase)
     factoryOf(::SetCategoryArchivedUseCase)
+    // nhập bằng giọng nói: cần coreVoiceModule + coreSpeechModule
+    factoryOf(::InterpretVoiceUseCase)
+    factoryOf(::IsVoiceConsentNeededUseCase)
+    factoryOf(::AnswerVoiceConsentUseCase)
+    factoryOf(::ListenSpeechUseCase)
+    factoryOf(::StopListeningUseCase)
+    factoryOf(::IsSpeechAvailableUseCase)
+    factoryOf(::RequestMicPermissionUseCase)
+    factoryOf(::OpenMicSettingsUseCase)
+    factoryOf(::CheckVoiceQuotaUseCase)
+    factoryOf(::VoiceDeps)
 
     // presentation
     viewModel { params ->
@@ -60,6 +81,8 @@ val transactionsFeatureModule: Module = module {
             saveTransaction = get(),
             deleteTransaction = get(),
             clock = get(),
+            voiceDeps = get(),
+            money = get(),
         )
     }
     viewModel { params -> CategoriesViewModel(args = params.get(), observeCategories = get(), setArchived = get()) }

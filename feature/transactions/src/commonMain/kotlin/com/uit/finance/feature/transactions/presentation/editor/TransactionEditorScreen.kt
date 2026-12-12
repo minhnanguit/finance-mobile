@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,9 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.finance.core.designsystem.component.AmountField
 import com.uit.finance.core.designsystem.component.ChoiceTile
@@ -35,8 +39,10 @@ import com.uit.finance.core.designsystem.component.FinanceTextField
 import com.uit.finance.core.designsystem.component.FinanceTopBar
 import com.uit.finance.core.designsystem.component.IconTile
 import com.uit.finance.core.designsystem.component.LoadingIndicator
+import com.uit.finance.core.designsystem.component.NoticeBanner
 import com.uit.finance.core.designsystem.component.OptionSheet
 import com.uit.finance.core.designsystem.component.PrimaryButton
+import com.uit.finance.core.designsystem.component.SecondaryButton
 import com.uit.finance.core.designsystem.component.SectionHeader
 import com.uit.finance.core.designsystem.component.SegmentedControl
 import com.uit.finance.core.designsystem.component.SelectionField
@@ -59,11 +65,12 @@ import org.koin.core.parameter.parametersOf
 internal fun TransactionEditorRoute(
     transactionId: String?,
     initialNote: String? = null,
+    startWithVoice: Boolean = false,
     onClose: () -> Unit,
     onCreateAccount: () -> Unit,
     onOpenCategories: (CategoryKind) -> Unit,
-    viewModel: TransactionEditorViewModel = koinViewModel(key = "transaction-editor-$transactionId") {
-        parametersOf(TransactionEditorArgs(transactionId, initialNote))
+    viewModel: TransactionEditorViewModel = koinViewModel(key = "transaction-editor-$transactionId-$startWithVoice") {
+        parametersOf(TransactionEditorArgs(transactionId, initialNote, startWithVoice))
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +86,7 @@ internal fun TransactionEditorRoute(
     TransactionEditorScreen(state = state, onIntent = viewModel::onIntent)
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun TransactionEditorScreen(
     state: TransactionEditorState,
@@ -87,11 +95,20 @@ internal fun TransactionEditorScreen(
 ) {
     val spacing = FinanceTheme.spacing
     val amountFocus = remember { FocusRequester() }
+    // Nút Back của máy cũng phải hỏi khi còn khoản chưa lưu.
+    BackHandler(enabled = state.voiceQueue.isNotEmpty()) { onIntent(TransactionEditorIntent.BackClicked) }
     Column(modifier.fillMaxSize()) {
         FinanceTopBar(
             title = if (state.isNew) "Thêm giao dịch" else "Sửa giao dịch",
             onBack = { onIntent(TransactionEditorIntent.BackClicked) },
             actions = {
+                if (state.canUseVoice && state.hasAccounts) {
+                    CircleIconButton(
+                        icon = FinanceIcons.Mic,
+                        contentDescription = "Nhập bằng giọng nói",
+                        onClick = { onIntent(TransactionEditorIntent.VoiceClicked) },
+                    )
+                }
                 if (!state.isNew) {
                     CircleIconButton(
                         icon = FinanceIcons.Delete,
@@ -113,13 +130,21 @@ internal fun TransactionEditorScreen(
             )
             else -> {
                 EditorForm(state, onIntent, amountFocus, Modifier.weight(1f))
-                PrimaryButton(
-                    text = "Lưu",
-                    onClick = { onIntent(TransactionEditorIntent.SaveClicked) },
-                    enabled = state.canSave,
-                    loading = state.isSaving,
-                    modifier = Modifier.padding(spacing.lg),
-                )
+                Column(Modifier.padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    PrimaryButton(
+                        text = if (state.voiceQueue.isEmpty()) "Lưu" else "Lưu khoản ${state.voiceIndex + 1}/${state.voiceQueue.size}",
+                        onClick = { onIntent(TransactionEditorIntent.SaveClicked) },
+                        enabled = state.canSave,
+                        loading = state.isSaving,
+                    )
+                    if (state.voiceQueue.isNotEmpty()) {
+                        SecondaryButton(
+                            text = "Bỏ qua khoản này",
+                            onClick = { onIntent(TransactionEditorIntent.VoiceDraftSkipped) },
+                            enabled = !state.isSaving,
+                        )
+                    }
+                }
             }
         }
     }
@@ -128,6 +153,7 @@ internal fun TransactionEditorScreen(
         if (state.isNew && !state.isLoading && state.hasAccounts) amountFocus.requestFocus()
     }
     EditorDialogs(state, onIntent)
+    state.voice?.let { VoiceSheet(it, onIntent) }
 }
 
 @Composable
@@ -138,24 +164,38 @@ private fun EditorForm(
     modifier: Modifier = Modifier,
 ) {
     val spacing = FinanceTheme.spacing
+    val scroll = rememberScrollState()
+    // Sang khoản kế thì về đầu form để thấy dải thông báo và số tiền.
+    LaunchedEffect(state.voiceIndex) { if (state.voiceIndex > 0) scroll.animateScrollTo(0) }
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = spacing.lg),
+        modifier = modifier.verticalScroll(scroll).padding(horizontal = spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
         state.error?.let { ErrorBanner(message = it, onDismiss = { onIntent(TransactionEditorIntent.ErrorDismissed) }) }
+        state.voiceBanner?.let {
+            NoticeBanner(
+                message = it.resolve(),
+                icon = FinanceIcons.Mic,
+                onDismiss = { onIntent(TransactionEditorIntent.VoiceBannerDismissed) }.takeIf { state.voiceQueue.isEmpty() },
+            )
+        }
         SegmentedControl(
             options = TransactionType.entries.sortedBy { it.order() },
             selected = state.type,
             onSelect = { onIntent(TransactionEditorIntent.TypeChanged(it)) },
             label = { it.shortLabel() },
+            modifier = Modifier.voiceFilled(EditorField.Type in state.voiceFilled),
         )
         AmountField(
             value = state.amount,
             onValueChange = { onIntent(TransactionEditorIntent.AmountChanged(it)) },
             currency = state.currency,
             label = "Số tiền",
+            modifier = Modifier.voiceFilled(EditorField.Amount in state.voiceFilled),
             focusRequester = amountFocus,
-            errorText = state.amountError?.resolve(),
+            // AI và bộ đọc trên máy hiểu số tiền khác nhau (VOICE-INPUT-PLAN L8): nhắc kiểm tra, không chặn lưu.
+            errorText = state.amountError?.resolve()
+                ?: if (state.amountNeedsCheck) "Kiểm tra lại số tiền vừa điền từ giọng nói" else null,
             amountColor = state.type.direction().amountColor,
         )
         if (state.isTransfer) {
@@ -168,6 +208,7 @@ private fun EditorForm(
                 icon = state.selectedAccount?.type?.icon() ?: FinanceIcons.Wallet,
                 onClick = { onIntent(TransactionEditorIntent.PickerOpened(EditorPicker.Account)) },
                 errorText = state.accountError?.resolve(),
+                modifier = Modifier.voiceFilled(EditorField.Account in state.voiceFilled),
             )
         }
         SelectionField(
@@ -176,18 +217,21 @@ private fun EditorForm(
             icon = FinanceIcons.Calendar,
             onClick = { onIntent(TransactionEditorIntent.PickerOpened(EditorPicker.Date)) },
             errorText = state.dateError?.resolve(),
+            modifier = Modifier.voiceFilled(EditorField.Date in state.voiceFilled),
         )
         FinanceTextField(
             value = state.payee,
             onValueChange = { onIntent(TransactionEditorIntent.PayeeChanged(it)) },
             label = if (state.type == TransactionType.INCOME) "Người trả (không bắt buộc)" else "Nơi chi / người nhận (không bắt buộc)",
             errorText = state.payeeError?.resolve(),
+            modifier = Modifier.voiceFilled(EditorField.Payee in state.voiceFilled),
         )
         FinanceTextField(
             value = state.note,
             onValueChange = { onIntent(TransactionEditorIntent.NoteChanged(it)) },
             label = "Ghi chú (không bắt buộc)",
             errorText = state.noteError?.resolve(),
+            modifier = Modifier.voiceFilled(EditorField.Note in state.voiceFilled),
             singleLine = false,
             imeAction = ImeAction.Default,
         )
@@ -205,6 +249,7 @@ private fun TransferFields(state: TransactionEditorState, onIntent: (Transaction
             icon = state.selectedAccount?.type?.icon() ?: FinanceIcons.Wallet,
             onClick = { onIntent(TransactionEditorIntent.PickerOpened(EditorPicker.Account)) },
             errorText = state.accountError?.resolve(),
+            modifier = Modifier.voiceFilled(EditorField.Account in state.voiceFilled),
         )
         SelectionField(
             label = "Đến ví",
@@ -214,6 +259,7 @@ private fun TransferFields(state: TransactionEditorState, onIntent: (Transaction
             enabled = state.counterAccounts.isNotEmpty(),
             onClick = { onIntent(TransactionEditorIntent.PickerOpened(EditorPicker.CounterAccount)) },
             errorText = state.counterAccountError?.resolve(),
+            modifier = Modifier.voiceFilled(EditorField.CounterAccount in state.voiceFilled),
         )
     }
     AnimatedVisibility(visible = state.isNew, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -223,6 +269,7 @@ private fun TransferFields(state: TransactionEditorState, onIntent: (Transaction
             currency = state.currency,
             label = "Phí chuyển (không bắt buộc)",
             errorText = state.feeError?.resolve(),
+            modifier = Modifier.voiceFilled(EditorField.Fee in state.voiceFilled),
             style = MaterialTheme.typography.headlineSmall,
         )
     }
@@ -293,6 +340,17 @@ private fun EditorDialogs(state: TransactionEditorState, onIntent: (TransactionE
         )
         null -> Unit
     }
+    if (state.confirmLeaveVoice) {
+        ConfirmDialog(
+            title = "Còn ${state.unsavedVoiceDrafts} khoản chưa lưu",
+            message = "Thoát bây giờ thì các khoản chưa lưu của câu nói sẽ mất.",
+            confirmLabel = "Thoát",
+            dismissLabel = "Ở lại",
+            destructive = true,
+            onConfirm = { onIntent(TransactionEditorIntent.VoiceLeaveConfirmed) },
+            onDismiss = { onIntent(TransactionEditorIntent.VoiceLeaveDismissed) },
+        )
+    }
     if (state.confirmDelete) {
         ConfirmDialog(
             title = "Xoá giao dịch?",
@@ -330,6 +388,17 @@ private fun AccountSheet(
         },
     )
 }
+
+/** Viền nhấn cho ô vừa điền từ giọng nói; sửa ô nào thì viền ô đó mất (F7). Danh mục đã có viền "đang chọn" riêng. */
+@Composable
+private fun Modifier.voiceFilled(filled: Boolean): Modifier =
+    if (filled) {
+        border(VOICE_BORDER, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium).padding(FinanceTheme.spacing.xs)
+    } else {
+        this
+    }
+
+private val VOICE_BORDER = 1.5.dp
 
 /** Chi trước (hay dùng nhất), rồi Thu, rồi Chuyển. */
 private fun TransactionType.order(): Int = when (this) {

@@ -113,6 +113,22 @@ class LayerDependencyRulesTest {
             }
     }
 
+    // VOICE-INPUT-PLAN S6: nhận giọng nói và micro chỉ nằm trong core/speech, để mọi chỗ dùng mic đi qua cùng
+    // một chỗ xin quyền và dừng thu.
+    @Test
+    fun `only core-speech touches speech recognition and microphone APIs`() {
+        val speechApis = listOf("android.speech.", "platform.Speech.", "platform.AVFAudio.")
+        productionScope.files
+            .filter {
+                !it.packageName.startsWith("$ROOT.core.speech") &&
+                    !it.packageName.startsWith("$ROOT.architecture")
+            }
+            .assertFalse { file ->
+                file.hasImport { import -> speechApis.any { import.name.startsWith(it) } } ||
+                    speechApis.any { file.text.contains(it) }
+            }
+    }
+
     // ADR-008 K1: khoá app (BiometricPrompt / LocalAuthentication) nằm gọn trong core/applock; feature không tự gọi
     // sinh trắc, nên mọi chỗ khoá đều đi qua cùng một máy trạng thái. Kiểm cả import lẫn tên đầy đủ trong code (gọi
     // `androidx.biometric.BiometricPrompt(...)` không cần import), và cả API cũ của nền tảng.

@@ -17,6 +17,10 @@ import com.uit.finance.feature.settings.domain.usecase.ObserveAccountProfileUseC
 import com.uit.finance.feature.settings.domain.usecase.ObserveReminderSettingsUseCase
 import com.uit.finance.feature.settings.domain.usecase.SetReminderEnabledUseCase
 import com.uit.finance.feature.settings.domain.usecase.SetReminderTimeUseCase
+import com.uit.finance.feature.settings.domain.usecase.ObserveVoiceAiUseCase
+import com.uit.finance.feature.settings.domain.usecase.ObserveVoiceQuotaUseCase
+import com.uit.finance.feature.settings.domain.usecase.RefreshVoiceQuotaUseCase
+import com.uit.finance.feature.settings.domain.usecase.SetVoiceAiUseCase
 import com.uit.finance.feature.settings.domain.usecase.GetNotificationPermissionUseCase
 import com.uit.finance.feature.settings.domain.usecase.OpenNotificationSettingsUseCase
 import com.uit.finance.feature.settings.domain.model.ReminderToggleResult
@@ -40,9 +44,19 @@ internal class SettingsViewModel(
     private val setReminderTime: SetReminderTimeUseCase,
     private val getNotificationPermission: GetNotificationPermissionUseCase,
     private val openNotificationSettings: OpenNotificationSettingsUseCase,
+    observeVoiceAi: ObserveVoiceAiUseCase,
+    private val setVoiceAi: SetVoiceAiUseCase,
+    observeVoiceQuota: ObserveVoiceQuotaUseCase,
+    private val refreshVoiceQuota: RefreshVoiceQuotaUseCase,
 ) : MviViewModel<SettingsState, SettingsIntent, SettingsEffect>(SettingsState(versionName = appInfo.versionName)) {
 
     init {
+        observeVoiceAi()
+            .onEach { enabled -> setState { copy(voiceAiEnabled = enabled) } }
+            .launchIn(viewModelScope)
+        observeVoiceQuota()
+            .onEach { quota -> setState { copy(voiceQuotaLabel = quota?.let { "Còn ${it.remaining}/${it.limit} lượt hôm nay" }) } }
+            .launchIn(viewModelScope)
         observeProfile()
             .onEach { profile -> setState { copy(profile = profile.toUi()) } }
             .launchIn(viewModelScope)
@@ -78,8 +92,23 @@ internal class SettingsViewModel(
             is SettingsIntent.ReminderTimePicked -> updateReminderTime(intent.hour, intent.minute)
             SettingsIntent.ReminderTimeDismissed -> setState { copy(isTimePickerOpen = false) }
             SettingsIntent.NotificationSettingsClicked -> openNotificationSettings()
-            SettingsIntent.ScreenResumed -> refreshNotificationPermission()
+            SettingsIntent.ScreenResumed -> {
+                refreshNotificationPermission()
+                updateVoiceQuota()
+            }
+            // Bật lại luôn hiện nội dung đồng ý: lần trước người dùng có thể đã chọn "Chỉ dùng trên máy".
+            is SettingsIntent.VoiceAiToggled -> if (intent.enabled) setState { copy(isVoiceConsentOpen = true) } else setVoiceAi(false)
+            SettingsIntent.VoiceConsentAccepted -> {
+                setState { copy(isVoiceConsentOpen = false) }
+                setVoiceAi(true)
+                updateVoiceQuota()
+            }
+            SettingsIntent.VoiceConsentDismissed -> setState { copy(isVoiceConsentOpen = false) }
         }
+    }
+
+    private fun updateVoiceQuota() {
+        viewModelScope.launch { refreshVoiceQuota() }
     }
 
     private fun toggleReminder(enabled: Boolean) {

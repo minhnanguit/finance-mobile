@@ -12,6 +12,11 @@ data class SettingsState(
     val unsentChangesWarning: Long? = null,
     val reminder: ReminderUi = ReminderUi(),
     val isTimePickerOpen: Boolean = false,
+    /** Dùng AI để hiểu câu nói (nhập giao dịch bằng giọng nói). */
+    val voiceAiEnabled: Boolean = false,
+    /** "Còn 13/20 lượt hôm nay"; `null` khi chưa biết. */
+    val voiceQuotaLabel: String? = null,
+    val isVoiceConsentOpen: Boolean = false,
     /** Thông báo một lần (snackbar). */
     val message: UiText? = null,
 )
@@ -46,6 +51,9 @@ sealed interface SettingsIntent {
     data object ReminderTimeDismissed : SettingsIntent
     data object NotificationSettingsClicked : SettingsIntent
     data object ScreenResumed : SettingsIntent
+    data class VoiceAiToggled(val enabled: Boolean) : SettingsIntent
+    data object VoiceConsentAccepted : SettingsIntent
+    data object VoiceConsentDismissed : SettingsIntent
 }
 
 sealed interface SettingsEffect {
